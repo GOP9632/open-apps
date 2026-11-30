@@ -398,7 +398,7 @@ body{font-size:clamp(14px,1.05vw,22px)}
     net = EU_connect(S.room, onMsg, function (st) {
       $('#conn').classList.toggle('show', st !== 'SUBSCRIBED');
       if (st === 'SUBSCRIBED') pushState(true);
-      if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') setTimeout(function () { location.reload(); }, 4000);
+      // 連線失敗時 supabase-js 會自己重試；不重新整理，房號才不會變
     });
   }
   var pushTimer = null;

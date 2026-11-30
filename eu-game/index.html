@@ -205,6 +205,7 @@ body{font-size:16px}
 
   $('#form').onsubmit = function (e) {
     e.preventDefault();
+    if ($('#go').disabled) return;
     var room = $('#room').value.replace(/\D/g, ''), name = $('#name').value.trim();
     if (room.length !== 4) { $('#err').textContent = '房號是 4 位數字'; return; }
     if (!name) { $('#err').textContent = '請輸入暱稱'; return; }
@@ -215,17 +216,25 @@ body{font-size:16px}
   };
 
   var helloTimer;
-  function start() {
+  var helloIv;
+  function start(auto) {
     $('#go').disabled = true; $('#go').textContent = '連線中…'; $('#err').textContent = '';
     joinedOk = false;
     net = EU_connect(me.room, onMsg, function (st) {
       $('#conn').classList.toggle('show', joinedOk && st !== 'SUBSCRIBED');
       if (st === 'SUBSCRIBED') hello();
     });
-    clearTimeout(helloTimer);
+    clearTimeout(helloTimer); clearInterval(helloIv);
+    // 主持端剛連上或網路慢時，每 2 秒再打一次招呼
+    helloIv = setInterval(function () { if (joinedOk) clearInterval(helloIv); else hello(); }, 2000);
     helloTimer = setTimeout(function () {
-      if (!joinedOk) { $('#go').disabled = false; $('#go').textContent = '入席 →'; $('#err').textContent = '找不到房間 ' + me.room + '，確認房號、或請主持人打開主持畫面'; net = null; }
-    }, 7000);
+      if (joinedOk) return;
+      clearInterval(helloIv); net = null;
+      $('#go').disabled = false; $('#go').textContent = '入席 →';
+      // 自動接回舊房間失敗（那場已經結束）就安靜地回到入席畫面
+      if (auto) { try { sessionStorage.removeItem('eu-joined'); } catch (e) {} return; }
+      $('#err').textContent = '找不到房間 ' + me.room + '，確認房號、或請主持人打開主持畫面';
+    }, 10000);
   }
   function hello() { net && net.send({ t: 'hello', pid: me.pid, name: me.name }); }
 
@@ -359,7 +368,7 @@ body{font-size:16px}
   document.addEventListener('visibilitychange', function () { if (!document.hidden && net && joinedOk) hello(); });
 
   // 從 QR code 進來、而且之前加入過同一房 → 自動重新入席
-  if (me && me.name && me.room && (!qp || qp === me.room) && sessionStorage.getItem('eu-joined') === me.room) start();
+  if (me && me.name && me.room && (!qp || qp === me.room) && sessionStorage.getItem('eu-joined') === me.room) start(true);
 })();
 </script>
 </body>
